@@ -37,6 +37,7 @@ import {
   type GitOpsProvider,
   type HealthSnapshot,
   type IssueSummary,
+  type ListPullRequestsOptions,
   type NormalisedRepo,
   type OrgRollup,
   type Pipeline,
@@ -259,16 +260,28 @@ export class GitHubProvider implements GitOpsProvider {
 
   async listPullRequests(
     fqn: string,
-    opts?: { state?: "open" | "closed" | "all"; limit?: number },
+    opts?: ListPullRequestsOptions,
   ): Promise<PullRequest[]> {
     const state = opts?.state ?? "open";
     const limit = Math.max(1, Math.min(opts?.limit ?? 30, 100));
+    const params = new URLSearchParams({
+      state,
+      per_page: String(limit),
+      sort: "updated",
+      direction: "desc",
+    });
+    const head = opts?.headBranch;
+    if (head) {
+      // GitHub filters by "owner:branch"; the owner is the repo owner, so
+      // only same-repository pull requests match (forks are excluded).
+      const owner = fqn.split("/")[0] ?? "";
+      params.set("head", `${owner}:${head}`);
+    }
     const { data } = await this.client.rest<
       Parameters<typeof mapPullRequest>[0][]
-    >(
-      `/repos/${fqn}/pulls?state=${state}&per_page=${limit}&sort=updated&direction=desc`,
-    );
-    return data.map(mapPullRequest);
+    >(`/repos/${fqn}/pulls?${params.toString()}`);
+    const prs = data.map(mapPullRequest);
+    return head ? prs.filter((p) => p.headBranch === head) : prs;
   }
 
   async getPullRequest(fqn: string, id: number): Promise<PullRequest> {

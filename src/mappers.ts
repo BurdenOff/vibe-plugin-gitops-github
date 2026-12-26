@@ -77,6 +77,9 @@ interface GhPull {
   updated_at: string;
   html_url: string;
   labels?: Array<{ name: string }>;
+  closed_at?: string | null;
+  head?: { ref?: string; sha?: string } | null;
+  base?: { ref?: string } | null;
 }
 
 export function mapPullRequest(p: GhPull): PullRequest {
@@ -99,6 +102,10 @@ export function mapPullRequest(p: GhPull): PullRequest {
     ),
     url: p.html_url,
     labels: (p.labels ?? []).map((l) => l.name),
+    headBranch: p.head?.ref || undefined,
+    headSha: p.head?.sha || undefined,
+    baseBranch: p.base?.ref || undefined,
+    closedAt: p.closed_at ?? undefined,
   };
 }
 
